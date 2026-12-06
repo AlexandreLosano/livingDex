@@ -1,0 +1,211 @@
+<title>Living Dex Galar</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a hobby tracker used while playing
+   IDEA the Sword/Shield PC box screen: 6x5 grids, silhouettes for what's missing
+   PICTURE the boxes themselves, full width, filled in as you catch
+   COLOUR box teal ground, navy ink, Shield magenta for the "caught" accent
+   TYPE Lexend for titles and numbers, Inter for text
+   LAYOUT title + three dex meters across the top; tabs and filters; boxes in a fluid grid (3 across on laptop, 1 on phone) */
+:root{color-scheme:light dark;--bg:light-dark(#f4fafa,#0c1a1d);--ink:light-dark(#122630,#e3f1f2);--mute:light-dark(#557079,#8fb0b5);--box:light-dark(#2fb5b0,#16585a);--boxd:light-dark(#239a96,#114849);--cell:light-dark(#e9faf8,#0f3537);--line:light-dark(#cfe5e4,#21474a);--acc:light-dark(#d6006f,#ff4fa3);--panel:light-dark(#ffffff,#122a2d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{padding-block:28px 18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px;align-items:end}
+h1{font:700 clamp(32px,5vw,46px)/1.05 Lexend,sans-serif;letter-spacing:-.02em;margin:0}
+.sub{color:var(--mute);margin:6px 0 0;font-size:15px}
+.meters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.m{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.m b{display:block;font:700 22px/1.1 Lexend,sans-serif;white-space:nowrap}
+.m small{color:var(--mute);font-size:13px}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:3px;transition:width .3s}
+.m.total{background:var(--box);border-color:var(--boxd);color:#fff}
+.m.total small{color:#e2fbf9}.m.total .bar{background:var(--boxd)}.m.total .bar i{background:#fff}
+.tools{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:10px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+.tabs{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tabs button{border:0;background:none;color:var(--ink);font:600 14px Inter,sans-serif;padding:8px 12px;border-radius:7px;cursor:pointer;white-space:nowrap;min-height:38px}
+.tabs button[aria-selected=true]{background:var(--box);color:#fff}
+.chk{display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer;white-space:nowrap}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+input[type=search]{font:16px Inter,sans-serif;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);width:13em}
+.btn{font:600 14px Inter,sans-serif;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;min-height:38px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.warn{border-color:var(--acc);color:var(--acc)}
+.spacer{flex:1}
+#status{font-size:13px;color:var(--mute);white-space:nowrap}
+.note{font-size:14px;color:var(--mute);margin:12px 0 0}
+#boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px;padding-block:16px 48px}
+.box{background:var(--box);border-radius:14px;padding:8px;box-shadow:inset 0 0 0 2px var(--boxd)}
+.bh{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff;padding:2px 4px 8px}
+.bh h2{font:700 16px Lexend,sans-serif;margin:0;white-space:nowrap}
+.bh span{font-size:13px;opacity:.9;white-space:nowrap}
+.bh button{background:rgba(255,255,255,.18);border:0;color:#fff;font:600 12px Inter,sans-serif;padding:5px 8px;border-radius:6px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.c{position:relative;aspect-ratio:1;border:0;border-radius:8px;background:var(--cell);padding:0;cursor:pointer;display:grid;place-items:center}
+.c .sp{width:84%;height:84%;background-image:url(sprites.png);background-repeat:no-repeat;image-rendering:pixelated;filter:brightness(0) opacity(.22);transition:filter .15s}
+:root[data-theme=dark] .c .sp{filter:brightness(0) invert(1) opacity(.2)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .c .sp{filter:brightness(0) invert(1) opacity(.2)}}
+.c.on .sp,:root[data-theme] .c.on .sp,:root:not([data-theme]) .c.on .sp{filter:none}
+.c.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.c .n{position:absolute;left:3px;top:1px;font:500 10px/1.2 Lexend,sans-serif;color:var(--mute)}
+.c .t{position:absolute;right:3px;bottom:2px;font:700 9px/1 Lexend,sans-serif;color:#fff;background:var(--boxd);border-radius:3px;padding:2px 3px}
+.c:hover{outline:2px solid #fff;outline-offset:-2px}
+.c:focus-visible{outline:3px solid var(--acc);outline-offset:-1px}
+.c.dim{opacity:.18}
+.c.hit{outline:3px solid #ffd400;outline-offset:-2px}
+.empty{aspect-ratio:1;border-radius:8px;background:var(--boxd);opacity:.5}
+.msg{padding:40px 0;color:var(--mute)}
+@media(max-width:900px){header{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.meters{grid-template-columns:repeat(2,minmax(0,1fr))}input[type=search]{width:100%}.spacer{display:none}.tabs{width:100%}.tabs button{flex:1;padding:8px 6px}}
+@media(prefers-reduced-motion:reduce){.bar i,.c .sp{transition:none}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Living Dex Galar</h1>
+      <p class="sub">Sword &amp; Shield, só as espécies das três Pokédex. Formas alternativas e Gigantamax ficam de fora. Toque num Pokémon pra marcar.</p>
+    </div>
+    <div class="meters" id="meters"></div>
+  </header>
+  <div class="tools">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <label class="chk"><input type="checkbox" id="phys">Sem repetidos</label>
+    <label class="chk"><input type="checkbox" id="miss">Esconder boxes completas</label>
+    <input type="search" id="q" placeholder="Buscar nome ou nº" aria-label="Buscar">
+    <span class="spacer"></span>
+    <button class="btn" id="undo" disabled>Desfazer</button>
+    <button class="btn" id="reset">Limpar tudo</button>
+    <span id="status">Carregando…</span>
+  </div>
+  <p class="note" id="note"></p>
+  <div id="boxes"><p class="msg">Carregando a Pokédex…</p></div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const DEX=[{k:'galar',name:'Galar',tag:'G'},{k:'armor',name:'Isle of Armor',tag:'IA'},{k:'tundra',name:'Crown Tundra',tag:'CT'}];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(3,'0');
+let D=null,caught=new Set(),undo=[],tab='galar',phys=false,hideDone=false,q='',ref=null,saveT=null;
+try{const h=location.hash.slice(1);if(DEX.some(d=>d.k===h))tab=h}catch(e){}
+
+function prep(){
+  const sets={};DEX.forEach(d=>sets[d.k]=new Set(D.dex[d.k].map(r=>r[1])));
+  D.sets=sets;D.all=new Set([].concat(...DEX.map(d=>[...sets[d.k]])));
+  // physical layout: each species only in its first dex; boxes numbered across all three
+  let off=0;D.phys={};
+  DEX.forEach((d,i)=>{
+    const prev=DEX.slice(0,i).map(p=>sets[p.k]);
+    const rows=D.dex[d.k].filter(r=>!prev.some(s=>s.has(r[1])));
+    D.phys[d.k]={rows,off};off+=Math.ceil(rows.length/30);
+  });
+  D.physTotal=off;
+}
+function spr(i){const c=D.cols,r=D.rows,x=i%c,y=Math.floor(i/c);return `background-size:${c*100}% ${r*100}%;background-position:${(x/(c-1)*100).toFixed(3)}% ${(y/(r-1)*100).toFixed(3)}%`}
+function count(set){let n=0;set.forEach(id=>{if(caught.has(id))n++});return n}
+function meter(label,c,t,cls){const p=t?c/t*100:0;return `<div class="m ${cls||''}"><small>${label}</small><b>${c} / ${t}</b><div class="bar"><i style="width:${p.toFixed(1)}%"></i></div></div>`}
+function renderMeters(){
+  $('#meters').innerHTML=DEX.map(d=>meter(d.name,count(D.sets[d.k]),D.sets[d.k].size)).join('')+meter('Espécies únicas',count(D.all),D.all.size,'total');
+}
+function renderTabs(){
+  $('#tabs').innerHTML=DEX.map(d=>`<button role="tab" data-k="${d.k}" aria-selected="${d.k===tab}">${d.name}</button>`).join('');
+}
+function otherTag(id){
+  // in expansions, mark species that also belong to an earlier dex (already counted there)
+  const i=DEX.findIndex(d=>d.k===tab);
+  const prev=DEX.slice(0,i).find(d=>D.sets[d.k].has(id));
+  return prev?prev.tag:'';
+}
+function renderBoxes(){
+  const d=DEX.find(x=>x.k===tab);
+  const rows=phys?D.phys[tab].rows:D.dex[tab];
+  const off=phys?D.phys[tab].off:0;
+  const ql=q.trim().toLowerCase();
+  const match=r=>!ql||D.sp[r[1]].n.toLowerCase().includes(ql)||String(r[0])===ql.replace(/^0+/,'')||pad(r[0]).startsWith(ql);
+  let html='',shown=0;
+  for(let b=0;b*30<rows.length;b++){
+    const part=rows.slice(b*30,b*30+30);
+    const done=part.filter(r=>caught.has(r[1])).length;
+    if(hideDone&&done===part.length)continue;
+    if(ql&&!part.some(match))continue;
+    shown++;
+    const label=phys?`Box ${off+b+1}`:`${d.name} ${b+1}`;
+    const cells=part.map(r=>{
+      const s=D.sp[r[1]],on=caught.has(r[1]),t=phys?'':otherTag(r[1]);
+      const cls=['c',on?'on':'',ql?(match(r)?'hit':'dim'):''].join(' ');
+      return `<button class="${cls}" data-id="${r[1]}" aria-pressed="${on}" title="${d.tag} #${pad(r[0])} ${esc(s.n)}${t?' (também na dex '+t+')':''}"><span class="sp" role="img" aria-label="${esc(s.n)}" style="${spr(s.i)}"></span><span class="n">${pad(r[0])}</span>${t?`<span class="t">${t}</span>`:''}</button>`;
+    }).join('')+'<span class="empty"></span>'.repeat(30-part.length);
+    html+=`<section class="box"><div class="bh"><h2>${label}</h2><span>#${pad(part[0][0])}–${pad(part[part.length-1][0])} · ${done}/${part.length}</span><button data-box="${b}">${done===part.length?'Desmarcar':'Marcar box'}</button></div><div class="grid">${cells}</div></section>`;
+  }
+  $('#boxes').innerHTML=html||`<p class="msg">${ql?'Nenhum Pokémon com esse nome ou número nesta dex.':'Todas as boxes desta dex estão completas.'}</p>`;
+  const rep=D.dex[tab].length-D.phys[tab].rows.length;
+  $('#note').textContent=phys
+    ?`Layout físico: cada espécie aparece uma vez só, na primeira dex em que entra. ${rep?rep+' espécies desta dex já estão em boxes anteriores. ':''}São ${D.physTotal} boxes no total.`
+    :tab==='galar'?'Numeração da Pokédex de Galar, 30 por box, como no jogo.'
+    :`Numeração da dex ${d.name}. A etiqueta mostra a dex anterior onde a espécie já aparece. Marcar vale para as três dex.`;
+}
+function render(){renderMeters();renderTabs();renderBoxes();$('#undo').disabled=!undo.length}
+
+function change(fn){undo.push([...caught]);if(undo.length>50)undo.shift();fn();render();save()}
+function save(){
+  try{localStorage.setItem('livingdex-galar',JSON.stringify([...caught]))}catch(e){}
+  if(!ref)return;
+  clearTimeout(saveT);status('Salvando…');
+  saveT=setTimeout(()=>ref.set({caught:[...caught],updated:Date.now()}).then(()=>status('Salvo na sua conta')).catch(()=>status('Falha ao salvar na conta; ficou neste navegador')),700);
+}
+function status(t){$('#status').textContent=t}
+
+$('#boxes').addEventListener('click',e=>{
+  const c=e.target.closest('.c[data-id]');
+  if(c){const id=+c.dataset.id;change(()=>caught.has(id)?caught.delete(id):caught.add(id));return}
+  const bb=e.target.closest('button[data-box]');
+  if(bb){
+    const rows=(phys?D.phys[tab].rows:D.dex[tab]).slice(+bb.dataset.box*30,+bb.dataset.box*30+30);
+    const all=rows.every(r=>caught.has(r[1]));
+    change(()=>rows.forEach(r=>all?caught.delete(r[1]):caught.add(r[1])));
+  }
+});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;tab=b.dataset.k;try{history.replaceState(null,'','#'+tab)}catch(x){}render();window.scrollTo({top:0})});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(D&&DEX.some(d=>d.k===h)&&h!==tab){tab=h;render()}});
+$('#phys').addEventListener('change',e=>{phys=e.target.checked;renderBoxes()});
+$('#miss').addEventListener('change',e=>{hideDone=e.target.checked;renderBoxes()});
+$('#q').addEventListener('input',e=>{q=e.target.value;renderBoxes()});
+$('#undo').addEventListener('click',()=>{if(!undo.length)return;caught=new Set(undo.pop());render();save()});
+let armed=null;
+$('#reset').addEventListener('click',e=>{
+  const b=e.currentTarget;
+  if(!armed){b.textContent='Confirmar limpeza';b.classList.add('warn');armed=setTimeout(()=>{armed=null;b.textContent='Limpar tudo';b.classList.remove('warn')},4000);return}
+  clearTimeout(armed);armed=null;b.textContent='Limpar tudo';b.classList.remove('warn');
+  change(()=>caught.clear());
+});
+
+async function boot(){
+  try{const l=JSON.parse(localStorage.getItem('livingdex-galar')||'null');if(Array.isArray(l)){caught=new Set(l);render()}}catch(e){}
+  const c=window.claude;
+  if(!c||!c.use){status('Salvo só neste navegador');return}
+  const timer=setTimeout(()=>status('Sem resposta; salvando neste navegador'),10000);
+  try{
+    const [db,user]=await Promise.all([c.use('db'),c.use('user')]);
+    const id=db&&user?await user.id():null;
+    if(!id){clearTimeout(timer);status('Salvo só neste navegador');return}
+    const r=db.collection('data/users/'+id).doc('livingdex-galar');
+    const snap=await r.get();clearTimeout(timer);
+    const v=snap.exists?(snap.data()||{}).caught:null;
+    ref=r;
+    if(Array.isArray(v)){caught=new Set(v.filter(x=>Number.isInteger(x)));undo=[];render();status('Salvo na sua conta')}
+    else if(caught.size){save()}
+    else status('Salvo na sua conta');
+  }catch(e){clearTimeout(timer);status('Salvo só neste navegador')}
+}
+
+fetch('dex.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{D=d;prep();render();boot()})
+  .catch(()=>{$('#boxes').innerHTML='<p class="msg">Não consegui carregar os dados da Pokédex. Recarregue a página.</p>';status('')});
+}
+</script>
