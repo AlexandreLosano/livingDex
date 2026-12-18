@@ -1,12 +1,14 @@
-"""Gera dex.json e sprites.png de um jogo a partir da PokeAPI.
+"""Gera os jogos definidos em games.json a partir da PokeAPI.
 
 Uso:
-    python3 scripts/build.py games/swsh galar=27 armor=28 tundra=29
+    python3 scripts/build.py            # todos os jogos
+    python3 scripts/build.py sv swsh    # só os jogos indicados
 
-Cada argumento chave=id é uma Pokédex da PokeAPI, na ordem em que aparece no jogo.
-Downloads ficam em .cache/ (fora do git).
+Para cada jogo, escreve games/<id>/dex.json, games/<id>/sprites.png e copia
+template/index.html para games/<id>/index.html. Também regenera o index.html
+da raiz com a lista de jogos. Downloads ficam em .cache/ (fora do git).
 """
-import base64, io, json, os, sys, urllib.request
+import html, json, os, shutil, sys, urllib.request
 from PIL import Image
 
 CACHE = ".cache"
@@ -15,11 +17,13 @@ S, COLS = 56, 24  # tamanho da célula e colunas da sprite sheet
 SPECIAL = {"mr-mime": "Mr. Mime", "mr-rime": "Mr. Rime", "mime-jr": "Mime Jr.", "type-null": "Type: Null",
            "farfetchd": "Farfetch’d", "sirfetchd": "Sirfetch’d", "porygon-z": "Porygon-Z", "ho-oh": "Ho-Oh",
            "jangmo-o": "Jangmo-o", "hakamo-o": "Hakamo-o", "kommo-o": "Kommo-o", "nidoran-f": "Nidoran♀",
-           "nidoran-m": "Nidoran♂", "flabebe": "Flabébé"}
+           "nidoran-m": "Nidoran♂", "flabebe": "Flabébé", "wo-chien": "Wo-Chien", "chien-pao": "Chien-Pao",
+           "ting-lu": "Ting-Lu", "chi-yu": "Chi-Yu"}
 
 
 def pretty(slug):
-    return SPECIAL.get(slug) or "-".join(p.capitalize() for p in slug.split("-")).replace("Tapu-", "Tapu ")
+    # hífen no slug vira espaço (Great Tusk, Iron Hands, Tapu Koko); nomes com hífen de verdade ficam em SPECIAL
+    return SPECIAL.get(slug) or " ".join(p.capitalize() for p in slug.split("-"))
 
 
 def get(url, path):
@@ -31,10 +35,10 @@ def get(url, path):
     return path
 
 
-def main(out, specs):
-    dex, names = {}, {}
-    for spec in specs:
-        key, pid = spec.split("=")
+def build(gid, game):
+    out = f"games/{gid}"
+    dex, names, meta = {}, {}, []
+    for key, pid, label, tag in game["dexes"]:
         data = json.load(open(get(f"https://pokeapi.co/api/v2/pokedex/{pid}/", f"{CACHE}/pokedex/{pid}.json")))
         rows = []
         for e in data["pokemon_entries"]:
@@ -42,7 +46,8 @@ def main(out, specs):
             rows.append([e["entry_number"], nid])
             names[nid] = pretty(e["pokemon_species"]["name"])
         dex[key] = rows
-        print(f"{key}: {data['name']} ({len(rows)})")
+        meta.append({"k": key, "name": label, "tag": tag})
+        print(f"  {label}: {len(rows)}")
 
     ids = sorted(names)
     rows_n = -(-len(ids) // COLS)
@@ -59,11 +64,55 @@ def main(out, specs):
 
     os.makedirs(out, exist_ok=True)
     sheet.quantize(255, method=Image.Quantize.FASTOCTREE).save(f"{out}/sprites.png", optimize=True)
-    json.dump({"dex": dex, "sp": sp, "cols": COLS, "rows": rows_n}, open(f"{out}/dex.json", "w"), separators=(",", ":"))
-    print(f"{len(ids)} espécies -> {out}/dex.json, {out}/sprites.png")
+    data = {"title": game["title"], "store": game["store"], "dexes": meta,
+            "dex": dex, "sp": sp, "cols": COLS, "rows": rows_n}
+    json.dump(data, open(f"{out}/dex.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    shutil.copyfile("template/index.html", f"{out}/index.html")
+    print(f"  {len(ids)} espécies -> {out}/")
+
+
+def write_home(games):
+    items = "\n".join(
+        f'<li><a href="games/{gid}/">{html.escape(g["title"])}</a> '
+        f'<span>{html.escape(" · ".join(d[2] for d in g["dexes"]))}</span></li>'
+        for gid, g in games.items())
+    open("index.html", "w").write(HOME.format(items=items))
+
+
+HOME = """<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>livingDex</title>
+<style>
+:root{{color-scheme:light dark;--bg:light-dark(#f4fafa,#0c1a1d);--ink:light-dark(#122630,#e3f1f2);--mute:light-dark(#557079,#8fb0b5);--box:light-dark(#2fb5b0,#16585a)}}
+body{{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:40px max(5vw,16px)}}
+h1{{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 24px}}
+ul{{list-style:none;padding:0;margin:0;display:grid;gap:12px;max-width:640px}}
+a{{display:inline-block;background:var(--box);color:#fff;font-weight:700;text-decoration:none;padding:10px 16px;border-radius:10px}}
+li span{{display:block;color:var(--mute);font-size:14px;margin-top:4px}}
+</style>
+</head>
+<body>
+<h1>livingDex</h1>
+<ul>
+{items}
+</ul>
+</body>
+</html>
+"""
+
+
+def main(ids):
+    games = json.load(open("games.json"))
+    for gid in ids or games:
+        if gid not in games:
+            sys.exit(f"jogo desconhecido: {gid} (veja games.json)")
+        print(games[gid]["title"])
+        build(gid, games[gid])
+    write_home(games)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3:
-        sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2:])
+    main(sys.argv[1:])

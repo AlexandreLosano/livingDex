@@ -1,4 +1,5 @@
-<title>Living Dex Galar</title>
+<meta charset="utf-8">
+<title>Living Dex</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -68,8 +69,8 @@ input[type=search]{font:16px Inter,sans-serif;padding:7px 10px;border:1px solid 
 <div class="wrap">
   <header>
     <div>
-      <h1>Living Dex Galar</h1>
-      <p class="sub">Sword &amp; Shield, só as espécies das três Pokédex. Formas alternativas e Gigantamax ficam de fora. Toque num Pokémon pra marcar.</p>
+      <h1 id="title">Living Dex</h1>
+      <p class="sub" id="sub">Toque num Pokémon pra marcar.</p>
     </div>
     <div class="meters" id="meters"></div>
   </header>
@@ -90,13 +91,16 @@ input[type=search]{font:16px Inter,sans-serif;padding:7px 10px;border:1px solid 
 <script>
 {
 const $=s=>document.querySelector(s);
-const DEX=[{k:'galar',name:'Galar',tag:'G'},{k:'armor',name:'Isle of Armor',tag:'IA'},{k:'tundra',name:'Crown Tundra',tag:'CT'}];
+let DEX=[],STORE='';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(3,'0');
-let D=null,caught=new Set(),undo=[],tab='galar',phys=false,hideDone=false,q='',ref=null,saveT=null;
-try{const h=location.hash.slice(1);if(DEX.some(d=>d.k===h))tab=h}catch(e){}
+let D=null,caught=new Set(),undo=[],tab='',phys=false,hideDone=false,q='',ref=null,saveT=null;
 
 function prep(){
+  DEX=D.dexes;STORE=D.store;tab=DEX[0].k;
+  try{const h=location.hash.slice(1);if(DEX.some(d=>d.k===h))tab=h}catch(e){}
+  $('#title').textContent='Living Dex '+D.title;document.title='Living Dex '+D.title;
+  $('#sub').textContent=D.title+', só as espécies das '+DEX.length+' Pokédex ('+DEX.map(d=>d.name).join(', ')+'). Formas alternativas ficam de fora. Toque num Pokémon pra marcar.';
   const sets={};DEX.forEach(d=>sets[d.k]=new Set(D.dex[d.k].map(r=>r[1])));
   D.sets=sets;D.all=new Set([].concat(...DEX.map(d=>[...sets[d.k]])));
   // physical layout: each species only in its first dex; boxes numbered across all three
@@ -148,14 +152,14 @@ function renderBoxes(){
   const rep=D.dex[tab].length-D.phys[tab].rows.length;
   $('#note').textContent=phys
     ?`Layout físico: cada espécie aparece uma vez só, na primeira dex em que entra. ${rep?rep+' espécies desta dex já estão em boxes anteriores. ':''}São ${D.physTotal} boxes no total.`
-    :tab==='galar'?'Numeração da Pokédex de Galar, 30 por box, como no jogo.'
+    :tab===DEX[0].k?`Numeração da Pokédex de ${d.name}, 30 por box, como no jogo.`
     :`Numeração da dex ${d.name}. A etiqueta mostra a dex anterior onde a espécie já aparece. Marcar vale para as três dex.`;
 }
 function render(){renderMeters();renderTabs();renderBoxes();$('#undo').disabled=!undo.length}
 
 function change(fn){undo.push([...caught]);if(undo.length>50)undo.shift();fn();render();save()}
 function save(){
-  try{localStorage.setItem('livingdex-galar',JSON.stringify([...caught]))}catch(e){}
+  try{localStorage.setItem(STORE,JSON.stringify([...caught]))}catch(e){}
   if(!ref)return;
   clearTimeout(saveT);status('Salvando…');
   saveT=setTimeout(()=>ref.set({caught:[...caught],updated:Date.now()}).then(()=>status('Salvo na sua conta')).catch(()=>status('Falha ao salvar na conta; ficou neste navegador')),700);
@@ -187,7 +191,7 @@ $('#reset').addEventListener('click',e=>{
 });
 
 async function boot(){
-  try{const l=JSON.parse(localStorage.getItem('livingdex-galar')||'null');if(Array.isArray(l)){caught=new Set(l);render()}}catch(e){}
+  try{const l=JSON.parse(localStorage.getItem(STORE)||'null');if(Array.isArray(l)){caught=new Set(l);render()}}catch(e){}
   const c=window.claude;
   if(!c||!c.use){status('Salvo só neste navegador');return}
   const timer=setTimeout(()=>status('Sem resposta; salvando neste navegador'),10000);
@@ -195,7 +199,7 @@ async function boot(){
     const [db,user]=await Promise.all([c.use('db'),c.use('user')]);
     const id=db&&user?await user.id():null;
     if(!id){clearTimeout(timer);status('Salvo só neste navegador');return}
-    const r=db.collection('data/users/'+id).doc('livingdex-galar');
+    const r=db.collection('data/users/'+id).doc(STORE);
     const snap=await r.get();clearTimeout(timer);
     const v=snap.exists?(snap.data()||{}).caught:null;
     ref=r;

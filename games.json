@@ -1,0 +1,12 @@
+{
+  "swsh": {
+    "title": "Sword & Shield",
+    "store": "livingdex-galar",
+    "dexes": [["galar", 27, "Galar", "G"], ["armor", 28, "Isle of Armor", "IA"], ["tundra", 29, "Crown Tundra", "CT"]]
+  },
+  "sv": {
+    "title": "Scarlet & Violet",
+    "store": "livingdex-sv",
+    "dexes": [["paldea", 31, "Paldea", "P"], ["kitakami", 32, "Kitakami", "K"], ["blueberry", 33, "Blueberry", "B"]]
+  }
+}
